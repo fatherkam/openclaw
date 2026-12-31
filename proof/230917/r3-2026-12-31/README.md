@@ -16,28 +16,36 @@ Worst-case solid images at **100 % visibility**, both styles:
 | `C3-bright-dark-faded.jpg` | near-white | dark | faded | canvas stays dark; the image's darker patches are faintly visible |
 | `C4-bright-dark-fullbleed.jpg` | near-white | dark | full bleed | uniform veil keeps the canvas dark |
 
-Every text item (`main`, `Message main`) is readable in all four. This is the Dashboard's palette-based opacity limit (`ChatWallpaperContrast.swift`, a port of `backgroundImageOpacityLimit`) applied before the style scrim; the limit itself is unit-tested against the exact brand palette in `ChatWallpaperContrastTests` (8 cases).
+Every text item (`main`, `Message main`) is readable in all four. `Z2-visibility-0-light.jpg` is the same build at **0 % visibility**: a flat neutral canvas with no image tint (replaces the 2026-12-28 "zero" stills, which carried an orange tint on the older build). This is the Dashboard's palette-based opacity limit (`ChatWallpaperContrast.swift`, a port of `backgroundImageOpacityLimit`) applied before the style scrim; the limit itself is unit-tested against the exact brand palette in `ChatWallpaperContrastTests` (8 cases).
 
 ### None selected before an older read is released → canvas stays plain (rev-5 proof item)
 Asset A (near-black) visible, dark mode, faded. With the proxy in `hold`, asset B (near-white) is uploaded; B's image GET is held. While held, the Dashboard sets the source to **None**. Then the proxy releases B's bytes.
 
-| Frame | Moment | What it shows |
+Frame capture times are the simulator screenshot clock (UTC); proxy times are from `proxy-trace.txt`. E2 and E3 are byte-identical by design — nothing should change between them — so the ordering below is what proves the release landed in between.
+
+| UTC | Source | Event |
 |---|---|---|
-| `E0-baseline-A-visible.jpg` | A shown | A's lighter patches visible |
-| `E1-B-inflight-A-still-visible.jpg` | B's GET held (`#14–#16`, 18:00:57) | A still on screen; nothing flickers while B is in flight |
-| `E2-None-selected-while-held.jpg` | Dashboard → None (`#17–#18`, 18:01:03) | canvas plain |
-| `E3-after-release-canvas-stays-plain.jpg` | proxy releases **85 233 bytes** to `#14–#16` after 9.0 s | canvas still plain — the superseded read is discarded |
+| 18:00:56 | frame | `E0-baseline-A-visible.jpg` — A's lighter patches visible |
+| 18:00:57 | proxy `#14–#16` | B uploaded; its image GETs **held** |
+| 18:01:00 | frame | `E1-B-inflight-A-still-visible.jpg` — A still on screen, nothing flickers |
+| 18:01:03 | proxy `#17–#18` | Dashboard → **None**; superseding refreshes also held |
+| 18:01:06 | frame | `E2-None-selected-while-held.jpg` — canvas plain |
+| 18:01:06.3 | proxy | all held reads **released, 85 233 bytes each** after 9.0 s |
+| 18:01:10 | frame | `E3-after-release-canvas-stays-plain.jpg` — still plain, 3.7 s after the flush |
 
 Diag, in order: `wallpaper snapshot source=custom` → `wallpaper image fetch returned no readable bytes` (a *superseded* refresh cancelled by the next `users.prefs.changed`; its `isCurrent()` is false so it never touches the display) → `wallpaper snapshot source=none` → **nothing** after the release. A published read logs nothing, so the frame is the proof: B's bytes arrived and did not render.
 
 ### Unreadable replacement clears visible artwork; a later good read of the same asset restores it (rev-5 proof item + P2)
 Asset A (near-black) visible. Proxy set to `garbage`; asset C (near-white) uploaded. The proxy answers C's GET with `200 image/jpeg` and **4 106 undecodable bytes** (`#23–#25`). Then the proxy returns to `pass` and the same asset C is re-read after a style toggle (`#28–#30`).
 
-| Frame | Moment | What it shows |
+| UTC | Source | Event |
 |---|---|---|
-| `F0-baseline-A-visible.jpg` | A shown | A visible |
-| `F1-B-undecodable-clears-A.jpg` | C's GET → garbage 200 | canvas plain — A cleared |
-| `F2b-B-restored-faded.jpg` | same asset C re-read in `pass` | C's darker patches visible |
+| 18:02:27 | frame | `F0-baseline-A-visible.jpg` — A visible |
+| 18:02:28 | proxy `#23–#25` | C's GETs answered `200 image/jpeg` with **4 106 undecodable bytes** |
+| 18:02:32 | frame | `F1-B-undecodable-clears-A.jpg` — canvas plain, A cleared |
+| 18:02:37 | proxy `#26` | mode → pass |
+| 18:03:04 | proxy `#28–#30` | same asset C re-read after a style toggle, passed through |
+| 18:03:14 | frame | `F2b-B-restored-faded.jpg` — C's darker patches visible |
 
 Diag, in order: `wallpaper snapshot source=custom` → `wallpaper image undecodable; clearing previous artwork` (the decode gate in `refreshProfileWallpaper`) → `wallpaper snapshot source=custom` ×2 with no error (same asset, retried, rendered).
 
