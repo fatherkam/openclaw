@@ -1,0 +1,30 @@
+# Mode-switching proxy trace (127.0.0.1:19031 → gateway :19032). Image-mount GETs only; WS/RPC pass through unlogged.
+# mode file: pass | hold (hold the image response until mode changes) | garbage (reply 200 image/jpeg with undecodable bytes)
+
+[17:59:45] listening; mode=pass
+[18:00:33] #9  GET asset=<A> mode=pass
+[18:00:33] #10 GET asset=<A> mode=pass
+[18:00:53] #13 GET asset=<A> mode=pass
+[18:00:57] #14 GET asset=<B> mode=hold
+[18:00:57] #15 GET asset=<B> mode=hold
+[18:00:57] #16 GET asset=<B> mode=hold
+[18:01:03] #17 GET asset=<B> mode=hold     ← Dashboard "None" tapped; superseding refreshes
+[18:01:03] #18 GET asset=<B> mode=hold
+[18:01:06] #17 released after 3.0s; flushed 85233 bytes
+[18:01:06] #14 released after 9.1s; flushed 85233 bytes
+[18:01:06] #15 released after 9.0s; flushed 85233 bytes
+[18:01:06] #18 released after 3.0s; flushed 85233 bytes
+[18:02:21] #20 GET asset=<B> mode=pass
+[18:02:21] #21 GET asset=<B> mode=pass
+[18:02:21] #22 GET asset=<B> mode=pass
+[18:02:28] #23 GET asset=<C> mode=garbage
+[18:02:28] #23 responded 200 with 4106 undecodable bytes
+[18:02:28] #24 GET asset=<C> mode=garbage
+[18:02:28] #24 responded 200 with 4106 undecodable bytes
+[18:02:28] #25 GET asset=<C> mode=garbage
+[18:02:28] #25 responded 200 with 4106 undecodable bytes
+[18:02:37] #26 GET asset=<C> mode=pass
+[18:03:04] #28 GET asset=<C> mode=pass           ← same asset <C> retried after style toggle
+[18:03:04] #29 GET asset=<C> mode=pass
+[18:03:04] #30 GET asset=<C> mode=pass
+[18:03:10] #31 GET asset=<C> mode=pass
